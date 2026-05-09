@@ -1,0 +1,498 @@
+/* Punch the Beat — layout, disco ball visuals, keyed animation; --hue/--idle-period etc. driven from JS. */
+
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  /* Current vibe hue, glow size, BPM-linked motion (--idle-period), beat-linked halo breathe */
+  --hue: 300;
+  --glow: 42px;
+  --energy-base: 1;
+  --pulse-scale: 1;
+  --idle-period: 2.4s;
+  --glow-breathe-period: 3.2s;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Trebuchet MS", system-ui, sans-serif;
+  color: white;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 20% 20%, rgba(255, 183, 255, 0.28), transparent 28%),
+    radial-gradient(circle at 80% 25%, rgba(116, 220, 255, 0.22), transparent 30%),
+    radial-gradient(circle at 50% 90%, rgba(255, 221, 120, 0.14), transparent 35%),
+    linear-gradient(135deg, #21113f, #121229 55%, #291846);
+}
+
+/* Touch target for throw; pointer-events selective so overlays stay clickable where needed */
+.playfield {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100dvh;
+  z-index: 1;
+  overflow: hidden;
+  touch-action: none;
+  pointer-events: none;
+}
+
+.app {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 42px 24px 28px;
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.hero {
+  text-align: center;
+  width: 100%;
+  max-width: min(960px, 100%);
+  pointer-events: auto;
+  z-index: 4;
+}
+
+.eyebrow {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 0.75rem;
+  color: #ffd7ff;
+  opacity: 0.85;
+}
+
+h1 {
+  margin: 8px 0 6px;
+  font-size: clamp(3rem, 8vw, 6.5rem);
+  line-height: 0.9;
+  text-shadow: 0 0 24px rgba(255, 178, 255, 0.45);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Moved with transform (ball center); child .music-ball receives hits */
+.ball-shell {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: max-content;
+  height: max-content;
+  z-index: 2;
+  will-change: transform;
+  touch-action: none;
+  pointer-events: none;
+}
+
+.ball-shell .music-ball {
+  pointer-events: auto;
+}
+
+.ambient-glow {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: 76%;
+  height: 76%;
+  border-radius: 50%;
+  background: radial-gradient(circle, hsla(var(--hue), 100%, 72%, 0.35), transparent 68%);
+  filter: blur(22px);
+  animation: glow-breathe var(--glow-breathe-period, 3.2s) ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Squash / idle-dance live here; airborne & dragging kill idle animation */
+.music-ball {
+  width: clamp(210px, 36vw, 340px);
+  height: clamp(210px, 36vw, 340px);
+  border: 0;
+  border-radius: 48% 52% 49% 51% / 52% 46% 54% 48%;
+  cursor: grab;
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.95), transparent 12%),
+    radial-gradient(circle at 60% 70%, hsla(calc(var(--hue) + 65), 95%, 66%, 0.9), transparent 36%),
+    radial-gradient(circle at 35% 70%, hsla(calc(var(--hue) - 45), 95%, 68%, 0.95), transparent 34%),
+    radial-gradient(circle at 50% 42%, hsla(var(--hue), 100%, 72%, 1), hsla(calc(var(--hue) + 25), 85%, 48%, 1) 72%);
+  box-shadow:
+    inset -18px -26px 42px rgba(57, 19, 90, 0.32),
+    inset 18px 18px 35px rgba(255, 255, 255, 0.16),
+    0 0 var(--glow) hsla(var(--hue), 100%, 70%, 0.75),
+    0 22px 60px rgba(0, 0, 0, 0.34);
+  transform: scale(calc(var(--energy-base, 1) * var(--pulse-scale, 1)));
+  animation: idle-dance var(--idle-period, 2.4s) ease-in-out infinite;
+  transition: filter 160ms ease, box-shadow 160ms ease;
+  will-change: transform;
+  transform-origin: center;
+}
+
+.music-ball:hover {
+  filter: saturate(1.18) brightness(1.06);
+}
+
+.music-ball:active {
+  cursor: grabbing;
+}
+
+.music-ball.music-ball--airborne {
+  animation: none !important;
+  cursor: default;
+}
+
+.music-ball.music-ball--dragging {
+  animation: none !important;
+  cursor: grabbing;
+  filter: saturate(1.12) brightness(1.05);
+}
+
+/* One-shot wall hit squash; triggered from JS via class toggle + reflow */
+@keyframes wall-squish-h {
+  0%, 100% {
+    transform: translate(0, 0) scale(calc(var(--energy-base, 1) * var(--pulse-scale, 1))) rotate(0deg);
+  }
+
+  40% {
+    transform: translate(0, 0) scale(calc(var(--energy-base, 1) * var(--pulse-scale, 1) * 0.9), calc(var(--energy-base, 1) * var(--pulse-scale, 1) * 1.1)) rotate(0deg);
+  }
+}
+
+@keyframes wall-squish-v {
+  0%, 100% {
+    transform: translate(0, 0) scale(calc(var(--energy-base, 1) * var(--pulse-scale, 1))) rotate(0deg);
+  }
+
+  40% {
+    transform: translate(0, 0) scale(calc(var(--energy-base, 1) * var(--pulse-scale, 1) * 1.08), calc(var(--energy-base, 1) * var(--pulse-scale, 1) * 0.9)) rotate(0deg);
+  }
+}
+
+.music-ball.wall-squish-h {
+  animation: wall-squish-h 220ms ease-out !important;
+}
+
+.music-ball.wall-squish-v {
+  animation: wall-squish-v 220ms ease-out !important;
+}
+
+.ball-shine {
+  position: absolute;
+  width: 30%;
+  height: 18%;
+  top: 18%;
+  left: 21%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.62);
+  filter: blur(8px);
+  transform: rotate(-25deg);
+  z-index: 3;
+}
+
+.ball-core {
+  position: absolute;
+  inset: 10%;
+  border-radius: inherit;
+  background:
+    repeating-radial-gradient(circle at 50% 50%,
+      rgba(255, 255, 255, 0.12) 0 5px,
+      transparent 6px 14px);
+  opacity: 0.22;
+  mix-blend-mode: screen;
+}
+
+/* Face art scaled up; coordinates tuned for oversized hit area below */
+.ball-face {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+
+  transform: scale(2);
+  transform-origin: center;
+}
+
+.eye {
+  position: absolute;
+  top: 42%;
+  width: 18px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(43, 20, 65, 0.82);
+  box-shadow: inset 4px 3px 0 rgba(255, 255, 255, 0.42);
+}
+
+.eye-left {
+  left: 37%;
+}
+
+.eye-right {
+  right: 37%;
+}
+
+/* Open grin when dragging / thrown / punched — see selectors on .music-ball--* variants */
+.mouth {
+  position: absolute;
+  left: 50%;
+  top: 53%;
+  width: 48px;
+  height: 30px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.mouth-smile-line {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  width: 34px;
+  height: 15px;
+  border-bottom: 4px solid hsla(var(--hue), 38%, 34%, 0.58);
+  border-radius: 0 0 50px 50px;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+  transition:
+    opacity 0.14s ease,
+    transform 0.2s cubic-bezier(0.34, 1.35, 0.48, 1);
+}
+
+.music-ball.music-ball--dragging .mouth-smile-line,
+.music-ball.music-ball--airborne .mouth-smile-line,
+.music-ball.music-ball--mouth-open .mouth-smile-line {
+  opacity: 0;
+  transform: translateX(-50%) scaleY(0.35);
+}
+
+.mouth-happy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  opacity: 0;
+  transform: scale(0.55);
+  transform-origin: 50% 75%;
+  transition:
+    opacity 0.14s ease,
+    transform 0.22s cubic-bezier(0.34, 1.45, 0.52, 1);
+}
+
+.music-ball.music-ball--dragging .mouth-happy,
+.music-ball.music-ball--airborne .mouth-happy,
+.music-ball.music-ball--mouth-open .mouth-happy {
+  opacity: 1;
+  transform: scale(1);
+  animation: mouth-happy-wiggle 0.45s ease-in-out infinite;
+}
+
+.music-ball.music-ball--dragging .mouth-happy,
+.music-ball.music-ball--mouth-open .mouth-happy {
+  animation-duration: 0.52s;
+}
+
+@keyframes mouth-happy-wiggle {
+
+  0%,
+  100% {
+    transform: scale(1) translateY(0);
+  }
+
+  50% {
+    transform: scale(1.022) translateY(-0.5px);
+  }
+}
+
+.mouth-happy-inner {
+  position: relative;
+  width: 40px;
+  height: 25px;
+  border-radius: 50% 50% 48% 52% / 40% 40% 60% 60%;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 125% 90% at 50% 88%, hsla(var(--hue), 46%, 11%, 0.88), transparent 58%),
+    radial-gradient(circle at 48% -8%, hsla(var(--hue), 34%, 36%, 0.55), hsla(var(--hue), 40%, 20%, 0.92) 48%, hsla(var(--hue), 44%, 9%, 0.97));
+  box-shadow:
+    inset 0 14px 20px hsla(var(--hue), 48%, 6%, 0.42),
+    inset 0 5px 12px hsla(var(--hue), 42%, 18%, 0.38),
+    inset 0 -4px 14px hsla(var(--hue), 55%, 28%, 0.14),
+    inset 1px -2px 6px hsla(var(--hue), 35%, 45%, 0.08),
+    0 0 0 1px hsla(var(--hue), 32%, 48%, 0.18),
+    0 2px 6px hsla(var(--hue), 45%, 18%, 0.22),
+    0 0 16px hsla(var(--hue), 55%, 42%, 0.12);
+}
+
+.mouth-teeth {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  height: 3.5px;
+  border-radius: 2px 2px 1px 1px;
+  opacity: 0.9;
+  background: repeating-linear-gradient(
+    90deg,
+    hsl(265, 38%, 90%) 0 2.5px,
+    hsla(var(--hue), 28%, 52%, 0.22) 2.5px 3px
+  );
+  box-shadow:
+    inset 0 -0.5px 1px hsla(var(--hue), 35%, 25%, 0.08),
+    inset 0 0.5px 1px hsla(285, 25%, 95%, 0.35);
+}
+
+.mouth-teeth-upper {
+  top: 4px;
+  border-radius: 2px 2px 1px 1px;
+}
+
+.mouth-teeth-lower {
+  bottom: 3px;
+  height: 3px;
+  border-radius: 1px;
+}
+
+.mouth-tongue {
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 19px;
+  height: 10px;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 54% 46% / 32% 32% 68% 68%;
+  background: radial-gradient(
+    circle at 50% -5%,
+    hsl(350, 55%, 74%) 0%,
+    hsl(340, 48%, 48%) 45%,
+    hsla(var(--hue), 45%, 24%, 0.95) 100%
+  );
+  box-shadow:
+    inset 0 2px 4px hsla(10, 100%, 88%, 0.22),
+    inset 0 -2px 3px hsla(var(--hue), 50%, 12%, 0.28),
+    0 1px 3px hsla(var(--hue), 42%, 12%, 0.2);
+}
+
+.hint {
+  position: absolute;
+  bottom: 30px;
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  color: rgba(255, 255, 255, 0.84);
+  background: rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+}
+
+/* #vibeText / #punchCount filled by script */
+.status-card {
+  width: min(880px, 92vw);
+  display: grid;
+  grid-template-columns: 1fr 0.35fr;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 12px 42px rgba(0, 0, 0, 0.22);
+  pointer-events: auto;
+}
+
+.status-card div {
+  padding: 12px 16px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.status-label {
+  display: block;
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.68rem;
+  color: #ffdcff;
+  opacity: 0.85;
+}
+
+.status-card p {
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* Punch feedback particles; --spark-* set inline in JS. Above playfield + overlay UI so clicks read on the ball. */
+.sparkle {
+  position: fixed;
+  z-index: 6;
+  width: 12px;
+  height: 12px;
+  pointer-events: none;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 18px white;
+  animation: sparkle-pop 650ms ease-out forwards;
+}
+
+/* Ball idle wobble — scale ties to CSS vars from audio energy */
+@keyframes idle-dance {
+  0%, 100% {
+    transform: translateY(0) rotate(-2deg) scale(calc(var(--energy-base, 1) * var(--pulse-scale, 1)));
+    border-radius: 48% 52% 49% 51% / 52% 46% 54% 48%;
+  }
+
+  50% {
+    transform: translateY(-14px) rotate(2deg) scale(calc(var(--energy-base, 1) * var(--pulse-scale, 1) * 1.025));
+    border-radius: 53% 47% 54% 46% / 47% 54% 46% 53%;
+  }
+}
+
+@keyframes glow-breathe {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.95);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes sparkle-pop {
+  from {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(var(--spark-x), var(--spark-y)) scale(0.2);
+  }
+}
+
+@media (max-width: 700px) {
+  .app {
+    padding-top: 32px;
+  }
+
+  .status-card {
+    grid-template-columns: 1fr;
+  }
+
+  .hint {
+    bottom: 5px;
+  }
+}

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Punch the Beat</title>
+
+  <link rel="stylesheet" href="style.css" />
+  <script defer src="script.js"></script>
+</head>
+
+<body>
+  <!-- Full-viewport physics stage; overlay UI sits above (see .app z-index in CSS). -->
+  <div id="playfield" class="playfield" aria-label="Punchable music ball stage">
+    <!-- Shell position = translate3d(cx,cy); inner button owns squash/idle transforms. -->
+    <div id="ballShell" class="ball-shell">
+      <div class="ambient-glow" aria-hidden="true"></div>
+
+      <button id="musicBall" class="music-ball" type="button" aria-label="Punch the music ball">
+        <span class="ball-shine"></span>
+        <span class="ball-core"></span>
+        <span class="ball-face">
+          <span class="eye eye-left"></span>
+          <span class="eye eye-right"></span>
+          <!-- Idle smile vs. wide mouth toggled via .music-ball--dragging | --airborne | --mouth-open -->
+          <span class="mouth" aria-hidden="true">
+            <span class="mouth-smile-line"></span>
+            <span class="mouth-happy">
+              <span class="mouth-happy-inner">
+                <span class="mouth-teeth mouth-teeth-upper"></span>
+                <span class="mouth-tongue"></span>
+                <span class="mouth-teeth mouth-teeth-lower"></span>
+              </span>
+            </span>
+          </span>
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Non-blocking overlay: typography + status reads from script.js -->
+  <main class="app">
+    <section class="hero">
+      <p class="eyebrow">interactive generative music toy</p>
+      <h1>Punch the Beat</h1>
+      <p class="subtitle">
+        Punch the disco ball and let each hit evolve the next melody.
+      </p>
+    </section>
+
+    <section class="status-card" aria-label="Current music state">
+        <div>
+          <span class="status-label">current vibe</span>
+          <p id="vibeText"></p>
+        </div>
+      
+        <div>
+          <span class="status-label">punches</span>
+          <p id="punchCount">0</p>
+        </div>
+      </section>
+  </main>
+</body>
+</html>
